@@ -110,6 +110,79 @@ export const kiloGatewayHandlers = HttpApiBuilder.group(InstanceHttpApi, "kilo",
     })
 
     const fim = Effect.fn("KiloGatewayHttpApi.fim")(function* (ctx: { payload: typeof FimBody.Type }) {
+      // Self-hosted / OpenAI-compatible provider: route the FIM request straight to the
+      // provider's configured baseURL using its API key. A provider counts as custom when it
+      // is present in this instance's config with a baseURL (and is not a built-in FIM
+      // provider). Anything else falls through to the Kilo Gateway / Mistral path below.
+      const custom = yield* Effect.gen(function* () {
+        const providerID = ctx.payload.provider
+        if (!providerID || providerID === "kilo" || providerID === "mistral") return undefined
+        const cfg = yield* config.get()
+        const options = cfg.provider?.[providerID]?.options
+        const baseURL = options?.baseURL
+        if (!baseURL) return undefined
+        const item = yield* auth.get(providerID).pipe(Effect.catch(() => Effect.succeed(undefined)))
+        const apiKey = item?.type === "api" ? item.key : options?.apiKey
+        return { providerID, baseURL, headers: options?.headers, model: ctx.payload.model ?? "", apiKey }
+      })
+
+      if (custom) {
+        if (!custom.apiKey) return yield* Effect.fail(new HttpApiError.Unauthorized({}))
+        const request = yield* HttpServerRequest.HttpServerRequest
+        const signal =
+          request.source instanceof Request
+            ? AbortSignal.any([request.source.signal, AbortSignal.timeout(FIM_TIMEOUT_MS)])
+            : AbortSignal.timeout(FIM_TIMEOUT_MS)
+        const url = `${custom.baseURL.replace(/\/+$/, "")}/completions`
+        const response = yield* Effect.promise(async () => {
+          try {
+            console.info(`[FIM] request provider=${custom.providerID} model=${custom.model} url=${url}`)
+            return fetch(url, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${custom.apiKey}`,
+                ...(custom.headers ?? {}),
+              },
+              signal,
+              body: JSON.stringify({
+                model: custom.model,
+                prompt: ctx.payload.prefix,
+                max_tokens: ctx.payload.maxTokens ?? 256,
+                temperature: ctx.payload.temperature ?? 0.2,
+                stream: true,
+              }),
+            })
+          } catch (err) {
+            if (err instanceof DOMException && err.name === "TimeoutError")
+              return Response.json({ error: "FIM request timed out" }, { status: 504 })
+            if (signal.aborted) return Response.json({ error: "FIM request canceled" }, { status: 499 })
+            throw err
+          }
+        })
+        if (!response.ok) {
+          const text = yield* Effect.promise(() => response.text())
+          return HttpServerResponse.jsonUnsafe(
+            { error: `FIM request failed: ${response.status} ${text}` },
+            { status: response.status },
+          )
+        }
+        if (!response.body) return HttpServerResponse.raw(null, { status: response.status })
+        return HttpServerResponse.stream(
+          Stream.fromReadableStream({
+            evaluate: () => response.body!,
+            onError: (err) => err,
+          }),
+          {
+            contentType: "text/event-stream",
+            headers: {
+              "Cache-Control": "no-cache",
+              Connection: "keep-alive",
+            },
+          },
+        )
+      }
+
       const target = resolveFimTarget(ctx.payload.provider, ctx.payload.model)
       const info = target.provider === "kilo" ? yield* proxyAuth() : undefined
       const token = yield* Effect.gen(function* () {

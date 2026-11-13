@@ -9,6 +9,9 @@ import type { EnrichedModel } from "../../context/provider"
  */
 export function getAutocompleteSelection(provider?: string, modelID?: string) {
   if (!provider && !modelID) return null
+  if (provider && modelID && provider !== "kilo" && provider !== "mistral") {
+    return { providerID: provider, modelID }
+  }
   const model = getAutocompleteModel(provider, modelID)
   return { providerID: model.providerID, modelID: model.modelID }
 }

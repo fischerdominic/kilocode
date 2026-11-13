@@ -213,7 +213,7 @@ const ModelsTab: Component = () => {
             value={getAutocompleteSelection(autocompleteProvider(), autocompleteModel())}
             onSelect={handleAutocompleteModelSelect}
             placement="bottom-start"
-            models={AUTOCOMPLETE_SELECTOR_MODELS}
+            models={[...AUTOCOMPLETE_SELECTOR_MODELS, ...provider.models()]}
             favorites={false}
             allowClear
             clearLabel={language.t("settings.providers.notSet")}

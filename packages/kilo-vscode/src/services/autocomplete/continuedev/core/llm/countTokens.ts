@@ -26,6 +26,7 @@ function modelUsesGptTokenizer(modelName: string): boolean {
     /^gpt/,
     /^o3/,
     /^o4/,
+    /^custom:/,
     "command-r",
     "aya",
     "chat-bison",

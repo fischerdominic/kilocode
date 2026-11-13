@@ -21,9 +21,8 @@ import {
   MatchingSuggestionWithFillIn as _MatchingSuggestionWithFillIn,
 } from "./inline-utils"
 import { FimPromptBuilder } from "./FillInTheMiddle"
-import { hasValidCredentials } from "../fim"
+import { hasValidCredentials, providerNameFromModelID } from "../fim"
 import type { KiloConnectionService } from "../../cli-backend"
-import { getAutocompleteModelById } from "../../../shared/autocomplete-models"
 import { ContextRetrievalService } from "../continuedev/core/autocomplete/context/ContextRetrievalService"
 import { VsCodeIde } from "../continuedev/core/vscode-test-harness/src/VSCodeIde"
 import { RecentlyVisitedRangesService } from "../continuedev/core/vscode-test-harness/src/autocomplete/RecentlyVisitedRangesService"
@@ -365,7 +364,7 @@ export class AutocompleteInlineCompletionProvider implements vscode.InlineComple
     const telemetryContext: AutocompleteContext = {
       languageId: document.languageId,
       modelId: this.contextProvider.modelId,
-      provider: getAutocompleteModelById(this.contextProvider.modelId).provider,
+      provider: providerNameFromModelID(this.contextProvider.modelId),
     }
 
     this.telemetry?.captureSuggestionRequested(telemetryContext)
@@ -596,7 +595,7 @@ export class AutocompleteInlineCompletionProvider implements vscode.InlineComple
     const telemetryContext: AutocompleteContext = {
       languageId,
       modelId: this.contextProvider.modelId,
-      provider: getAutocompleteModelById(this.contextProvider.modelId).provider,
+      provider: providerNameFromModelID(this.contextProvider.modelId),
     }
 
     try {
@@ -648,8 +647,12 @@ export class AutocompleteInlineCompletionProvider implements vscode.InlineComple
         telemetryContext,
       )
 
-      // Update circuit breaker / backoff state based on the error kind
-      const kind = this.backoff.failure(error)
+      // Update circuit breaker / backoff state based on the error kind.
+      // Custom providers: treat 401/402/403 as retriable (exponential backoff)
+      // instead of fatal (permanent block), since the user can fix their API
+      // key without restarting the CLI.
+      const isCustom = this.contextProvider.modelId.startsWith("custom:")
+      const kind = isCustom ? (this.backoff.failureAsRetriable(), "retriable" as const) : this.backoff.failure(error)
 
       // Notify once when a fatal error (402/401/403) is first detected
       if (kind === "fatal" && !this.fatalNotified) {

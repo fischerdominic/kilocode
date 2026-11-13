@@ -155,6 +155,21 @@ export class ErrorBackoff {
   }
 
   /**
+   * Record a failure as retriable regardless of HTTP status.
+   * Used for custom providers where 401/403 should apply exponential backoff
+   * rather than permanently blocking (the user can fix their API key without
+   * restarting the CLI).
+   */
+  failureAsRetriable(): void {
+    this.failures++
+    const delay = Math.min(BASE_DELAY_MS * 2 ** (this.failures - 1), MAX_DELAY_MS)
+    this.blockedUntil = Date.now() + delay
+    if (this.failures >= CIRCUIT_THRESHOLD && this.opened === 0) {
+      this.opened = Date.now()
+    }
+  }
+
+  /**
    * Manually reset all state (e.g. when user adds credits or re-authenticates).
    */
   reset(): void {

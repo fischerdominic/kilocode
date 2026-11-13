@@ -76,11 +76,20 @@ describe("autocomplete settings", () => {
     expect(validAutocompleteSetting("model", undefined)).toBe(true)
   })
 
-  it("rejects unsupported autocomplete updates", async () => {
+  it("accepts custom provider and model names", async () => {
     const { validAutocompleteSetting } = await import("../settings")
 
-    expect(validAutocompleteSetting("model", "other/model")).toBe(false)
-    expect(validAutocompleteSetting("provider", "openrouter")).toBe(false)
+    expect(validAutocompleteSetting("model", "other/model")).toBe(true)
+    expect(validAutocompleteSetting("provider", "openrouter")).toBe(true)
+    expect(validAutocompleteSetting("provider", "my-local-llm")).toBe(true)
+    expect(validAutocompleteSetting("model", "gemma-4-e2b")).toBe(true)
+  })
+
+  it("rejects empty-string provider and model", async () => {
+    const { validAutocompleteSetting } = await import("../settings")
+
+    expect(validAutocompleteSetting("model", "")).toBe(false)
+    expect(validAutocompleteSetting("provider", "")).toBe(false)
   })
 
   it("rejects non-boolean toggle updates", async () => {

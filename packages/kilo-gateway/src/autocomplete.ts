@@ -79,11 +79,13 @@ export function getAutocompleteModelById(id: string): AutocompleteModelDef {
 }
 
 export function validAutocompleteProvider(value: unknown) {
-  if (typeof value !== "string") return false
-  return models.some((m) => m.providerID === value)
+  if (typeof value !== "string" || value.length === 0) return false
+  // Allow preset providers and any custom provider name
+  return true
 }
 
 export function validAutocompleteModel(value: unknown) {
-  if (typeof value !== "string") return false
-  return models.some((m) => m.modelID === value)
+  if (typeof value !== "string" || value.length === 0) return false
+  // Allow preset model IDs and any custom model name
+  return true
 }

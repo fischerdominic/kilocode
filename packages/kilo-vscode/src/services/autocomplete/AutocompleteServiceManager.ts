@@ -7,8 +7,8 @@ import { AutocompleteCodeActionProvider } from "./AutocompleteCodeActionProvider
 import { AutocompleteInlineCompletionProvider } from "./classic-auto-complete/AutocompleteInlineCompletionProvider"
 import { AutocompleteTelemetry } from "./classic-auto-complete/AutocompleteTelemetry"
 import type { KiloConnectionService } from "../cli-backend"
-import { hasValidCredentials } from "./fim"
-import { DEFAULT_AUTOCOMPLETE_MODEL, getAutocompleteModel } from "../../shared/autocomplete-models"
+import { autocompleteDisplay, encodeAutocompleteModelID, hasValidCredentials } from "./fim"
+import { DEFAULT_AUTOCOMPLETE_MODEL } from "../../shared/autocomplete-models"
 
 const CONFIG_SECTION = "kilo-code.new.autocomplete"
 
@@ -27,13 +27,12 @@ export interface AutocompleteServiceSettings {
 
 function readSettings(): AutocompleteServiceSettings {
   const config = vscode.workspace.getConfiguration(CONFIG_SECTION)
-  const info = getAutocompleteModel(config.get<string>("provider"), config.get<string>("model"))
   return {
     enableAutoTrigger: config.get<boolean>("enableAutoTrigger") ?? true,
     enableSmartInlineTaskKeybinding: config.get<boolean>("enableSmartInlineTaskKeybinding") ?? true,
     enableChatAutocomplete: config.get<boolean>("enableChatAutocomplete") ?? true,
-    provider: info.providerID,
-    model: info.modelID,
+    provider: config.get<string>("provider"),
+    model: config.get<string>("model"),
     snoozeUntil: config.get<number>("snoozeUntil"),
   }
 }
@@ -132,7 +131,7 @@ export class AutocompleteServiceManager {
   public async load() {
     this.settings = readSettings()
 
-    this.inlineCompletionProvider.setModel(getAutocompleteModel(this.settings.provider, this.settings.model).id)
+    this.inlineCompletionProvider.setModel(encodeAutocompleteModelID(this.settings.provider, this.settings.model))
 
     await this.updateGlobalContext()
     this.updateStatusBar()
@@ -293,13 +292,11 @@ export class AutocompleteServiceManager {
   }
 
   private getCurrentModelName(): string {
-    const info = getAutocompleteModel(this.settings?.provider, this.settings?.model)
-    return info.label
+    return autocompleteDisplay(this.settings?.provider, this.settings?.model).label
   }
 
   private getCurrentProviderName(): string {
-    const info = getAutocompleteModel(this.settings?.provider, this.settings?.model)
-    return info.provider
+    return autocompleteDisplay(this.settings?.provider, this.settings?.model).providerName
   }
 
   private hasNoUsableProvider(): boolean {
@@ -309,8 +306,17 @@ export class AutocompleteServiceManager {
   /**
    * Handle a fatal (non-retriable) autocomplete error such as 402 Payment Required.
    * Shows a one-time notification to the user so they know autocomplete is paused.
+   * Custom providers get a generic message since Kilo-specific auth/credits don't apply.
    */
   private handleFatalAutocompleteError(status: number | null): void {
+    const isCustom =
+      this.settings?.provider != null && this.settings.provider !== "kilo" && this.settings.provider !== "mistral"
+
+    if (isCustom) {
+      console.warn(`[Autocomplete] Custom provider request failed (status=${status}). Check your provider API key and endpoint.`)
+      return
+    }
+
     const msg =
       status === 402
         ? t("kilocode:autocomplete.creditsExhausted.message")
