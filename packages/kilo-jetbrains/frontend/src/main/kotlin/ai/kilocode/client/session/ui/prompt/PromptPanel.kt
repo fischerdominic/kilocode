@@ -134,6 +134,8 @@ class PromptPanel(
     private val approve: Boolean = true,
     private val showEnhance: Boolean = true,
     private val hostedInEditorTab: Boolean = false,
+    private val framed: Boolean = false,
+    private val files: Boolean = true,
 ) : BorderLayoutPanel(), SessionEditorStyleTarget, SendPromptContext, PromptSelectors, UiDataProvider {
 
     companion object {
@@ -222,7 +224,7 @@ class PromptPanel(
             completion?.let { MentionNavigator(ed, it).install() }
             installFileDrop(ed.contentComponent, "editor")
             installFileDrop(ed.scrollPane, "scroll")
-            syncHighlights()
+            syncHighlights(ed)
             folds.install(ed)
             ed.caretModel.addCaretListener(object : CaretListener {
                 override fun caretPositionChanged(e: CaretEvent) {
@@ -404,6 +406,7 @@ class PromptPanel(
         syncTooltip()
         syncAutoApprove()
         syncEnhance()
+        syncBorder()
     }
 
     override fun updateUI() {
@@ -429,6 +432,10 @@ class PromptPanel(
     }
 
     private fun syncBorder() {
+        if (framed) {
+            border = JBUI.Borders.customLine(UiStyle.Colors.contentBorder())
+            return
+        }
         border = JBUI.Borders.compound(
             if (focused) {
                 JBUI.Borders.emptyTop(JBUI.scale(1))
@@ -688,11 +695,17 @@ class PromptPanel(
     }
 
     @RequiresEdt
-    private fun syncHighlights() {
-        val provider = completion ?: return
-        val ed = editor.getEditor(false) ?: return
-        highlighters.forEach(ed.markupModel::removeHighlighter)
+    private fun clearHighlights() {
+        // Each handle owns its markup model, which may belong to a replaced editor.
+        highlighters.forEach { if (it.isValid) it.dispose() }
         highlighters.clear()
+    }
+
+    @RequiresEdt
+    private fun syncHighlights(ed: EditorEx? = editor.getEditor(false)) {
+        clearHighlights()
+        val provider = completion ?: return
+        if (ed == null || ed.isDisposed) return
         val length = ed.document.textLength
         val text = ed.document.text
         val caret = ed.caretModel.offset
@@ -749,7 +762,9 @@ class PromptPanel(
         bindCommandRefresh()
     }
 
+    @RequiresEdt
     override fun removeNotify() {
+        clearHighlights()
         root?.removeComponentListener(resize)
         root = null
         bus?.disconnect()
@@ -987,6 +1002,10 @@ class PromptPanel(
 
     @RequiresEdt
     private fun addAttachment(item: PromptAttachment) {
+        if (!files) {
+            notify(KiloBundle.message("hosted.prompt.textOnly"))
+            return
+        }
         if (!attachment && !item.reference && PromptAttachmentExtractor.image(item.mime)) {
             LOG.debug { "kind=prompt-attachment add name=${item.name} mime=${item.mime} blocked=unsupported-model" }
             notify(KiloBundle.message("prompt.attachment.unsupported.model"))
@@ -1088,6 +1107,12 @@ class PromptPanel(
         sourceMs: Long,
     ): Future<*> {
         return ApplicationManager.getApplication().executeOnPooledThread {
+            if (!this.files) {
+                ApplicationManager.getApplication().invokeLater {
+                    if (!project.isDisposed) notify(KiloBundle.message("hosted.prompt.textOnly"))
+                }
+                return@executeOnPooledThread
+            }
             val start = System.nanoTime()
             try {
                 val list = files ?: transferable?.let { FileCopyPasteUtil.getFileList(it).orEmpty() }.orEmpty()

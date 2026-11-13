@@ -516,6 +516,83 @@ class PromptPanelTest : BasePlatformTestCase() {
         assertTrue(spans.contains("@unknown" to CodeInsightColors.WRONG_REFERENCES_ATTRIBUTES))
     }
 
+    fun `test prompt edits after editor recreation dispose the original highlights`() {
+        val panel = PromptPanel(project = project, onSend = { _, _ -> }, onAbort = {}, completion = completion())
+        val field = panel.defaultFocusedComponent as EditorTextField
+        realize(panel, 260, 400)
+        panel.setText("/new ${MentionAction.GIT_CHANGES.token} ")
+        val before = field.getEditor(false)!!
+        val highlights = before.markupModel.allHighlighters.toList()
+        assertEquals(2, highlights.size)
+
+        field.setDocument(field.document)
+        val editor = field.getEditor(false)!!
+        assertNotSame(before, editor)
+        assertSame(before.document, editor.document)
+        WriteCommandAction.runWriteCommandAction(project) {
+            editor.document.insertString(editor.document.textLength, "pasted text")
+        }
+
+        assertTrue(highlights.none { it.isValid })
+        assertEquals(2, editor.markupModel.allHighlighters.size)
+        assertTrue(spans(field).contains("/new" to DefaultLanguageHighlighterColors.KEYWORD))
+        assertTrue(spans(field).contains(MentionAction.GIT_CHANGES.token to DefaultLanguageHighlighterColors.METADATA))
+    }
+
+    fun `test prompt highlights exist before the first edit`() {
+        val panel = PromptPanel(project = project, onSend = { _, _ -> }, onAbort = {}, completion = completion())
+        val field = panel.defaultFocusedComponent as EditorTextField
+        panel.setText("/new ${MentionAction.GIT_CHANGES.token} ")
+
+        realize(panel, 260, 400)
+
+        assertEquals(2, field.getEditor(false)!!.markupModel.allHighlighters.size)
+        assertTrue(spans(field).contains("/new" to DefaultLanguageHighlighterColors.KEYWORD))
+        assertTrue(spans(field).contains(MentionAction.GIT_CHANGES.token to DefaultLanguageHighlighterColors.METADATA))
+    }
+
+    fun `test prompt highlighters and editors stay bounded across recreation`() {
+        val baseline = EditorFactory.getInstance().allEditors.size
+        val panel = PromptPanel(project = project, onSend = { _, _ -> }, onAbort = {}, completion = completion())
+        val field = panel.defaultFocusedComponent as EditorTextField
+        panel.setText("/new ${MentionAction.GIT_CHANGES.token} ")
+        val root = realize(panel, 260, 400)
+        UIUtil.dispatchAllInvocationEvents()
+        val count = components(panel).size
+
+        repeat(100) { index ->
+            val before = field.getEditor(false)!!
+            val highlights = before.markupModel.allHighlighters.toList()
+            if (index % 2 == 0) field.setDocument(field.document)
+            if (index % 2 != 0) field.isEnabled = !field.isEnabled
+            UIUtil.dispatchAllInvocationEvents()
+            val editor = field.getEditor(false)!!
+            assertNotSame(before, editor)
+            assertSame(before.document, editor.document)
+            assertTrue(before.isDisposed)
+            assertTrue(highlights.none { it.isValid })
+            assertEquals(2, editor.markupModel.allHighlighters.size)
+            repeat(2) {
+                WriteCommandAction.runWriteCommandAction(project) {
+                    editor.document.insertString(editor.document.textLength, "x")
+                }
+                panel.refreshHighlights()
+                assertSame(editor, field.getEditor(false))
+                assertEquals(2, editor.markupModel.allHighlighters.size)
+            }
+            assertSame(field, panel.defaultFocusedComponent)
+            assertEquals(count, components(panel).size)
+            assertEquals(baseline + 1, EditorFactory.getInstance().allEditors.size)
+        }
+
+        val highlights = field.getEditor(false)!!.markupModel.allHighlighters.toList()
+        root.removeNotify()
+        roots.remove(root)
+        UIUtil.dispatchAllInvocationEvents()
+        assertTrue(highlights.none { it.isValid })
+        assertEquals(baseline, EditorFactory.getInstance().allEditors.size)
+    }
+
     fun `test prompt editor does not expose file editor for platform undo`() {
         val panel = PromptPanel(project = project, onSend = { _, _ -> }, onAbort = {}, onEnhance = { _, _ -> }, completion = completion())
         val field = panel.defaultFocusedComponent as EditorTextField
@@ -1623,6 +1700,30 @@ class PromptPanelTest : BasePlatformTestCase() {
         panel.addAttachmentForTest(item)
 
         assertEquals(1, panel.attachmentCountForTest())
+    }
+
+    fun `test text-only prompt rejects restored file drafts and image paste but sends text`() {
+        val calls = mutableListOf<Pair<String, List<PromptPartDto>>>()
+        val panel = PromptPanel(project, { text, parts -> calls += text to parts }, {}, files = false)
+        panel.setReady(true)
+        panel.setDraft("plain text", listOf(
+            PromptAttachment(id = "notes", name = "notes.txt", mime = "text/plain", url = "file:///tmp/notes.txt", reference = true),
+        ))
+        assertTrue(panel.attachments().isEmpty())
+        PlatformTestUtil.waitForFuture(panel.processPasteForTest(
+            ImageTransferable(BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB)),
+        ))
+        UIUtil.dispatchAllInvocationEvents()
+        assertTrue(panel.attachments().isEmpty())
+        val editor = realizedEditor(panel)
+        val paste = PromptAttachmentPasteProvider()
+        paste.performPaste(pasteContext(editor, ImageTransferable(BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB))))
+        panel.setText("plain text")
+        panel.send()
+        waitForSend { calls.size == 1 }
+        assertEquals("plain text", calls.single().first)
+        assertTrue(calls.single().second.isEmpty())
+        assertTrue(panel.attachments().isEmpty())
     }
 
     fun `test prompt button switches between send and stop state`() {
