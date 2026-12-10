@@ -24,6 +24,6 @@
   },
   "experimental": {
     "mcp_timeout": 8000,
-    "openTelemetry": true
+    "openTelemetry": false
   }
 }

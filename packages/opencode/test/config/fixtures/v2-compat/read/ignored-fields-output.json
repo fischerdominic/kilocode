@@ -1,5 +1,5 @@
 {
   "experimental": {
-    "openTelemetry": true
+    "openTelemetry": false
   }
 }

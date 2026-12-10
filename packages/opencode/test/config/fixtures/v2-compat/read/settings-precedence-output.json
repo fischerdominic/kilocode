@@ -8,7 +8,7 @@
   "subagent_depth": 1,
   "experimental": {
     "mcp_timeout": 4000,
-    "openTelemetry": true
+    "openTelemetry": false
   },
   "compaction": {
     "preserve_recent_tokens": 100,

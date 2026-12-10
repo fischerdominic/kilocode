@@ -49,10 +49,10 @@ const PACKAGE_OPTIONS: Array<{ value: CustomProviderPackage; label: string }> = 
 const DEFAULT_LIMIT_COST = {
   context: "262144",
   outputLimit: "8192",
-  costInput: "0.0",
-  costOutput: "0.0",
-  costCacheRead: "0.0",
-  costCacheWrite: "0.0",
+  costInput: "2",
+  costOutput: "10",
+  costCacheRead: "0.1",
+  costCacheWrite: "2.5",
 }
 
 /** Subsequence fuzzy match — "gpt4o" matches "gpt-4o-mini". */

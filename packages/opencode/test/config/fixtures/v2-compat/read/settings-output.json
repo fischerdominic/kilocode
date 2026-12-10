@@ -13,7 +13,7 @@
       }
     ],
     "batch_tool": true,
-    "openTelemetry": true
+    "openTelemetry": false
   },
   "snapshot": false,
   "attachment": {

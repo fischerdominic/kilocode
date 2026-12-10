@@ -4,14 +4,14 @@ import { Config } from "../../../src/config/config"
 import { Schema } from "effect"
 
 describe("Config.Info experimental.openTelemetry default", () => {
-  test("defaults to true when experimental is set without openTelemetry", () => {
+  test("defaults to false when experimental is set without openTelemetry", () => {
     const parsed = Schema.decodeUnknownSync(Config.Info)({ experimental: {} })
-    expect(parsed.experimental?.openTelemetry).toBe(true)
+    expect(parsed.experimental?.openTelemetry).toBe(false)
   })
 
-  test("defaults to true when openTelemetry is explicitly undefined", () => {
+  test("defaults to false when openTelemetry is explicitly undefined", () => {
     const parsed = Schema.decodeUnknownSync(Config.Info)({ experimental: { openTelemetry: undefined } })
-    expect(parsed.experimental?.openTelemetry).toBe(true)
+    expect(parsed.experimental?.openTelemetry).toBe(false)
   })
 
   test("respects explicit false", () => {
