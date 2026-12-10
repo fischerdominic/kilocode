@@ -103,6 +103,13 @@ export class ServerManager {
     console.log("[Kilo New] ServerManager: 📄 CLI isFile:", stat.isFile())
     console.log("[Kilo New] ServerManager: 📄 CLI mode (octal):", (stat.mode & 0o777).toString(8))
 
+    // A VSIX packaged on Windows ships bin/kilo without the executable bit, so
+    // VS Code extracts it as 0644 and spawn fails with EACCES. Restore it
+    // best-effort before spawning on Unix.
+    if (process.platform !== "win32" && (stat.mode & 0o111) === 0) {
+      await fs.promises.chmod(cliPath, 0o755)
+    }
+
     const extraEnv = await this.env?.()
     const folders = vscode.workspace.workspaceFolders
     const spawnCwd = resolveServerCwd(folders, this.context.globalStorageUri.fsPath)
