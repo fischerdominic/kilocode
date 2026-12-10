@@ -9,22 +9,26 @@ If something isn't working in Kilo Desktop, start here.
 
 ## The app can't reach the agent
 
-Kilo Desktop runs the agent through a local server (a `kilo serve` process) that starts on demand. If chats fail to respond:
+Kilo Desktop runs the agent through a local server (a `kilo serve` process) that starts when the app opens. If chats fail to respond:
 
-- Wait a moment after launch — the server starts the first time you open a chat and needs to report healthy before it accepts requests.
+- Wait a moment after launch — the server needs to report healthy before it accepts requests. If the server stops, Kilo Desktop tries to restart it automatically.
 - Make sure you're signed in to your [Kilo account](/docs/desktop/settings/ai#ai-providers) so hosted models are available.
-- Restart the app to relaunch the server.
+- If you see **Kilo isn't running**, select **Restart**. Restarting the app also relaunches the server.
 
-## The Changes tab or branch switcher isn't available
+## The Changes tab or branch picker isn't available
 
 Git integration needs your system `git`. If the tools are missing or not working:
 
 - Confirm `git` is installed and on your `PATH`. 
 - If you see *Kilo Desktop needs Git 2.17 or newer, but found Git …*, your `git` is too old. Update Git (run `git --version` to check), then restart Kilo Desktop.
 - If the folder isn't a git repository, use **Initialize Git** in the Changes tab to create one. See [Git integration](/docs/desktop/features/git#set-up-git-for-a-folder).
-- For bare or unsafe repositories, the branch switcher is intentionally hidden. Kilo Desktop shows a short explanation instead of a broken control.
+- For bare or unsafe repositories, the **Use** and **Branch** fields on the New Session page are intentionally hidden.
 - **macOS:** if git reports that you haven't agreed to the Xcode license, run `sudo xcodebuild -license` in Terminal, accept it, then try again.
 - **macOS:** if you see *Git was not found. Install Git, then restart Kilo Desktop.*, the Xcode Command Line Tools may be missing. Run `xcode-select --install` in Terminal, then restart Kilo Desktop.
+
+## Can't list or clone GitHub repositories
+
+Kilo Desktop lists and clones GitHub repositories with the GitHub CLI. Install it from [cli.github.com](https://cli.github.com/), run `gh auth login` in a terminal (`gh auth status` shows whether you're signed in), then select **Check again** in the **New workspace** dialog. For repositories on other hosts, use **Git URL** instead. See [Clone a repository into a new workspace](/docs/desktop/features/git#clone-a-repository-into-a-new-workspace).
 
 ## A workspace shows a warning icon
 
@@ -36,7 +40,7 @@ Conda environments and notebooks require a Kilo account. When the agent needs on
 
 ## A local model isn't listed in a chat
 
-Local models appear in the model picker only after you're signed in to your [Kilo account](/docs/desktop/settings/ai#ai-providers), the **Local Model Server** is enabled, and you've imported a model. Check the [Local Model Server](/docs/desktop/settings/ai#local-model-server) settings.
+Local models appear in the model picker only after the **Local Model Server** is enabled and you've added a model. Check the [Local Model Server](/docs/desktop/settings/ai#local-model-server) settings.
 
 ## The agent can't find a file in a gitignored folder
 
