@@ -3,6 +3,7 @@ import type { Agent } from "@/agent/agent"
 import type { Config } from "@/config/config"
 import type { Provider } from "@/provider/provider"
 import { ProviderTransform } from "@/provider/transform"
+import { OutputLimit } from "@/kilocode/provider/output-limit"
 import type { LLM } from "@/session/llm"
 import { MessageV2 } from "@/session/message-v2"
 import { usable } from "@/session/overflow"
@@ -165,7 +166,9 @@ export namespace KiloCompactionChunks {
       ...input,
       limit: {
         ...input.limit,
-        output: ProviderTransform.maxOutputTokens(input, cap),
+        // Sentinel models chunk against the small compaction cap, not the wire auto cap.
+        output:
+          input.limit.output === OutputLimit.AUTO_OUTPUT_TOKENS ? cap : ProviderTransform.maxOutputTokens(input, cap),
       },
     } satisfies Provider.Model
   }

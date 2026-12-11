@@ -441,3 +441,31 @@ describe("validateCustomProvider – limits and costs", () => {
     expect(saved.cost).toEqual({ input: 0, output: 0 })
   })
 })
+
+describe("validateCustomProvider – auto output sentinel", () => {
+  it("accepts -1 as the output limit and passes it through", () => {
+    const form = base()
+    form.models[0] = model({ context: "412000", outputLimit: "-1" })
+    const out = validateCustomProvider(args(form))
+    expect(out.errors.models[0].outputLimit).toBeUndefined()
+    expect(out.errors.models[0].context).toBeUndefined()
+    const saved = out.result!.config.models["model-1"] as Record<string, unknown>
+    expect(saved.limit).toEqual({ context: 412_000, output: -1 })
+  })
+
+  it("rejects other negative output limits", () => {
+    const form = base()
+    form.models[0] = model({ context: "412000", outputLimit: "-2" })
+    const out = validateCustomProvider(args(form))
+    expect(out.result).toBeUndefined()
+    expect(out.errors.models[0].outputLimit).toBe("provider.custom.models.number.invalid")
+  })
+
+  it("rejects -1 for the context field", () => {
+    const form = base()
+    form.models[0] = model({ context: "-1", outputLimit: "8192" })
+    const out = validateCustomProvider(args(form))
+    expect(out.result).toBeUndefined()
+    expect(out.errors.models[0].context).toBe("provider.custom.models.number.invalid")
+  })
+})

@@ -591,7 +591,14 @@ describe("Kilo preflight compaction", () => {
       { role: "assistant", content: [{ type: "tool-call", toolCallId: "call-1", toolName: "bash", input: {} }] },
       {
         role: "tool",
-        content: [{ type: "tool-result", toolCallId: "call-1", toolName: "bash", output: { type: "text", value: "y".repeat(300_000) } }],
+        content: [
+          {
+            type: "tool-result",
+            toolCallId: "call-1",
+            toolName: "bash",
+            output: { type: "text", value: "y".repeat(300_000) },
+          },
+        ],
       },
       { role: "assistant", content: [{ type: "text", text: "cancelled mid-response" }] },
       { role: "user", content: "Continue." },
@@ -790,5 +797,32 @@ describe("Kilo preflight compaction", () => {
         tools: {},
       }),
     ).toBe(true)
+  })
+})
+
+describe("auto output sentinel (-1)", () => {
+  test("usable() resolves the sentinel against the compaction threshold", () => {
+    const conf = cfg({ threshold_percent: 80 })
+    const mdl = model({ context: 412_000, output: -1 })
+    expect(usable({ cfg: conf, model: mdl })).toBe(329_600)
+  })
+
+  test("usable() defaults to 80 percent when no threshold is configured", () => {
+    const conf = cfg({})
+    const mdl = model({ context: 412_000, output: -1 })
+    expect(usable({ cfg: conf, model: mdl })).toBe(329_600)
+  })
+
+  test("isOverflow() trips exactly at the resolved trigger", () => {
+    const conf = cfg({ threshold_percent: 80 })
+    const mdl = model({ context: 412_000, output: -1 })
+    expect(isOverflow({ cfg: conf, model: mdl, tokens: tokens(329_599) })).toBe(false)
+    expect(isOverflow({ cfg: conf, model: mdl, tokens: tokens(329_600) })).toBe(true)
+  })
+
+  test("usable() stays 0 when the window is unknown", () => {
+    const conf = cfg({ threshold_percent: 80 })
+    const mdl = model({ context: 0, output: -1 })
+    expect(usable({ cfg: conf, model: mdl })).toBe(0)
   })
 })

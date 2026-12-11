@@ -2,6 +2,7 @@ import type { ProviderListResponse } from "@kilocode/sdk/v2/client"
 import { ProviderV2 } from "@opencode-ai/core/provider"
 import { ModelV2 } from "@opencode-ai/core/model"
 import { Provider } from "@/provider/provider"
+import { OutputLimit } from "@/kilocode/provider/output-limit" // kilocode_change
 import z from "zod"
 
 export namespace RemoteModelCatalog {
@@ -112,7 +113,7 @@ export namespace RemoteModelCatalog {
       !Number.isFinite(source.limit.context) ||
       source.limit.context < 0 ||
       !Number.isFinite(source.limit.output) ||
-      source.limit.output < 0 ||
+      (source.limit.output !== OutputLimit.AUTO_OUTPUT_TOKENS && source.limit.output < 0) || // kilocode_change - allow the auto output sentinel
       (source.limit.input !== undefined && (!Number.isFinite(source.limit.input) || source.limit.input < 0))
     ) {
       return undefined

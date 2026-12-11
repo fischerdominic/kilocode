@@ -4,6 +4,7 @@ import type { LLMEvent } from "@opencode-ai/llm"
 import type { Logger } from "@opencode-ai/core/util/log"
 import type { Provider } from "@/provider/provider"
 import { ProviderTransform } from "@/provider/transform"
+import { OutputLimit } from "@/kilocode/provider/output-limit"
 import { KiloSessionOverflow } from "./overflow"
 
 const SAFETY = 2048
@@ -61,6 +62,8 @@ export namespace KiloLLM {
     max: number | undefined
     small?: boolean
   }) {
+    // The -1 sentinel resolves in the session runner, which knows the configured compaction percent.
+    if (input.model.limit.output === OutputLimit.AUTO_OUTPUT_TOKENS) return OutputLimit.AUTO_OUTPUT_TOKENS
     const base = ProviderTransform.maxOutputTokens(input.model, input.max)
     if (input.max !== undefined || input.small) return base
     if (!CLAUDE.has(input.model.api.npm)) return base

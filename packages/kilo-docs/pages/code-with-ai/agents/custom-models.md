@@ -36,7 +36,7 @@ Add custom models under the `provider.<provider_id>.models` key in your config f
 - **Base URL** — The provider's API endpoint (e.g., `https://api.myprovider.com/v1`). When a valid URL is entered, Kilo automatically fetches available models from the endpoint if it exposes an OpenAI-compatible models endpoint.
 - **API key** — Your provider's API key. Optional — leave empty if you manage authentication via headers.
 - **Models** — Add models manually by ID and display name, or select from the auto-fetched list that appears after entering a valid base URL. Click **Fetch models** to trigger the fetch on demand, for example after the automatic fetch failed or the endpoint requires extra setup.
-- **Limits & costs** (optional, per model) — Set the model's token limits (**Context** and **Output**, in tokens) and its pricing per million tokens (**Input cost**, **Output cost**, **Cache read**, **Cache write**, in USD). Setting a context value requires an output limit, and entering any cost requires input and output costs. Leave empty to use catalog defaults.
+- **Limits & costs** (optional, per model) — Set the model's token limits (**Context** and **Output**, in tokens) and its pricing per million tokens (**Input cost**, **Output cost**, **Cache read**, **Cache write**, in USD). Setting a context value requires an output limit, and entering any cost requires input and output costs. The Output field accepts `-1` to derive the cap automatically from the context window. Leave empty to use catalog defaults.
 - **Headers** (optional) — Add custom HTTP headers as key-value pairs if your provider requires them.
 
 4. Click **Submit** to save. Your custom provider appears in the provider list and its models become available in the model picker.
@@ -121,7 +121,7 @@ The `limit` object controls how Kilo manages the model's context window and outp
 | Sub-field | Type | Required | Description |
 |---|---|---|---|
 | `context` | `number` | No | The model's total context window size (e.g., `131072` for a 128K model). Used to determine when conversation history should be compacted to stay within the window. |
-| `output` | `number` | No | The maximum number of tokens the model can generate in a single response. Sent to the provider as `max_tokens` or equivalent. Capped at 32,000 by default. |
+| `output` | `number` | No | The maximum number of tokens the model can generate in a single response. Sent to the provider as `max_tokens` or equivalent. Capped at 32,000 by default. Set to `-1` to derive the cap automatically from the context window (see Auto output limit below). |
 | `input` | `number` | No | An optional stricter input limit. Some providers enforce an input token ceiling that is lower than the full context window. When set, compaction triggers against this value instead of `context`. |
 
 ```jsonc
@@ -132,6 +132,16 @@ The `limit` object controls how Kilo manages the model's context window and outp
 ```
 
 If a model stops because it reaches `limit.output`, Kilo shows a visible warning that the response may be incomplete. For reasoning models that spend the whole response reasoning and produce no text or tool call, the warning suggests disabling reasoning or increasing `limit.output`.
+
+#### Auto output limit (`-1`)
+
+Setting `output` to `-1` derives the cap automatically, so one response can never be larger than the headroom left before auto-compaction runs:
+
+```text
+output cap = context − floor(context × threshold_percent / 100)
+```
+
+`threshold_percent` is `compaction.threshold_percent`, defaulting to `80` when unset. Example: a 412,000-token window with threshold `80` resolves to `82,400` output tokens. The resolved cap bypasses the default 32,000 ceiling (`KILO_EXPERIMENTAL_OUTPUT_TOKEN_MAX`); the per-request cap for the remaining context window still applies on top. When `context` is `0` (unknown), the 32,000 fallback applies. The custom provider dialog's **Output** field accepts `-1` as well.
 
 #### How limits are resolved
 

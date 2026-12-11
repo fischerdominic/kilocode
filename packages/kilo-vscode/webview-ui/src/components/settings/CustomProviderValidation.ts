@@ -91,13 +91,20 @@ function validNonNegative(raw: string, num: number | undefined): boolean {
   return raw !== "" && num !== undefined && num >= 0
 }
 
+/** Output-limit sentinel: -1 derives the cap from the context window minus the compaction threshold. */
+const AUTO_OUTPUT = -1
+
+function validOutputLimit(raw: string, num: number | undefined): boolean {
+  return raw !== "" && num !== undefined && (num > 0 || num === AUTO_OUTPUT)
+}
+
 function checkLimit(m: ModelEntry, t: Translator) {
   const contextRaw = m.context.trim()
   const outputRaw = m.outputLimit.trim()
   const context = parseAmount(contextRaw)
   const output = parseAmount(outputRaw)
   const okContext = validPositive(contextRaw, context)
-  const okOutput = validPositive(outputRaw, output)
+  const okOutput = validOutputLimit(outputRaw, output)
   const invalid = t("provider.custom.models.number.invalid")
   const required = t("provider.custom.models.limit.outputRequired")
 

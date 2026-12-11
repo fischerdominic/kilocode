@@ -2,6 +2,7 @@ import type { Argv } from "yargs"
 import type { Provider } from "../../../provider/provider"
 import type { generateText } from "ai"
 import { ProviderTransform } from "../../../provider/transform"
+import { OutputLimit } from "../../provider/output-limit"
 import { cmd } from "../../../cli/cmd/cmd"
 import { UI } from "../../../cli/ui"
 import { randomUUID } from "crypto"
@@ -161,7 +162,8 @@ async function lang(model: Provider.Model) {
 }
 
 export function outputLimit(model: Provider.Model, outputTokenMax?: number) {
-  return ProviderTransform.maxOutputTokens(model, outputTokenMax)
+  // Sentinel models resolve against the default compaction percent; this diagnostic has no config context.
+  return OutputLimit.resolve({ model, outputTokenMax })
 }
 
 export async function handle(args: ArgumentsCamelCase) {

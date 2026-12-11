@@ -32,6 +32,7 @@ import { KiloSession } from "@/kilocode/session"
 import { KiloLLM } from "@/kilocode/session/llm"
 import { KiloWorkflowTools } from "@/kilocode/session/workflow-tools"
 import { KiloSessionOverflow } from "@/kilocode/session/overflow"
+import { OutputLimit } from "@/kilocode/provider/output-limit"
 import { KiloToolSchema } from "@/kilocode/session/tool-schema"
 import { KiloMessageDiagnostics } from "@/kilocode/session/message-diagnostics"
 import { SessionExport } from "@/kilocode/session-export"
@@ -225,13 +226,18 @@ const live: Layer.Layer<
             ]
           : base.messages
       const preflight = input.preflight === true && KiloSessionOverflow.enabled({ cfg, model: input.model })
-      const cap = KiloLLM.needsEstimate({ model: input.model, configured: base.params.maxOutputTokens })
+      // The -1 output sentinel resolves here, where the configured compaction percent is known.
+      const configured =
+        base.params.maxOutputTokens === OutputLimit.AUTO_OUTPUT_TOKENS
+          ? OutputLimit.autoOutput({ model: input.model, percent: cfg.compaction?.threshold_percent })
+          : base.params.maxOutputTokens
+      const cap = KiloLLM.needsEstimate({ model: input.model, configured })
       const usage = cap || preflight ? KiloSessionOverflow.measure({ messages: estimated, tools }) : undefined
       const maxOutputTokens = KiloLLM.capOutputTokens({
         model: input.model,
         messages: estimated,
         tools,
-        configured: base.params.maxOutputTokens,
+        configured,
         usage,
         reported: input.reportedContextTokens,
       })
@@ -394,7 +400,8 @@ const live: Layer.Layer<
 
       // Runtime seam: native is an opt-in adapter over @opencode-ai/llm. It
       // either returns a ready LLMEvent stream or a concrete fallback reason.
-      if (flags.experimentalNativeLlm && input.model.providerID !== "kilo") { // kilocode_change
+      if (flags.experimentalNativeLlm && input.model.providerID !== "kilo") {
+        // kilocode_change
         const native = LLMNativeRuntime.stream({
           model: input.model,
           provider: item,

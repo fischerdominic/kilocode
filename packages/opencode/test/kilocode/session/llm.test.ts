@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { Effect, Stream } from "effect"
 import { LLMEvent } from "@opencode-ai/llm"
+import type { Provider } from "@/provider/provider"
 import { KiloLLM } from "@/kilocode/session/llm"
 
 describe("kilocode.session.llm.timeout", () => {
@@ -63,5 +64,31 @@ describe("kilocode.session.llm.text", () => {
     const text = KiloLLM.text(Stream.fail(new DOMException("Aborted", "AbortError")))
 
     await expect(Effect.runPromise(text)).rejects.toMatchObject({ name: "AbortError" })
+  })
+})
+
+describe("kilocode.session.llm.outputTokens", () => {
+  function model(output: number): Provider.Model {
+    return {
+      id: "test-model",
+      providerID: "test",
+      api: { npm: "@ai-sdk/openai-compatible", id: "test-model" },
+      limit: { context: 412_000, output },
+    } as Provider.Model
+  }
+
+  test("passes the auto sentinel through for the session runner to resolve", () => {
+    expect(KiloLLM.outputTokens({ model: model(-1), options: {}, max: undefined })).toBe(-1)
+  })
+
+  test("passes the sentinel through even with an explicit cap or small request", () => {
+    expect(KiloLLM.outputTokens({ model: model(-1), options: {}, max: 16_000 })).toBe(-1)
+    expect(KiloLLM.outputTokens({ model: model(-1), options: {}, max: undefined, small: true })).toBe(-1)
+  })
+
+  test("keeps the shared clamp for concrete limits", () => {
+    expect(KiloLLM.outputTokens({ model: model(8_192), options: {}, max: undefined })).toBe(8_192)
+    expect(KiloLLM.outputTokens({ model: model(64_000), options: {}, max: undefined })).toBe(32_000)
+    expect(KiloLLM.outputTokens({ model: model(64_000), options: {}, max: 16_000 })).toBe(16_000)
   })
 })
