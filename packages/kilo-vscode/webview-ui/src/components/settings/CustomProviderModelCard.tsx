@@ -215,7 +215,7 @@ export function ModelCard(props: ModelCardProps) {
               <div style={{ flex: 1, "min-width": "100px" }}>
                 <TextField
                   type="number"
-                  min="1"
+                  min="-1"
                   step="1"
                   label={props.t("provider.custom.models.limit.output")}
                   placeholder="8192"
